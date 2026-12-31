@@ -20,7 +20,8 @@ CXXFLAGS := $(CXXFLAGS) -DDARWIN=1 -fPIC -I. -I$(EPX_INCDIR) -I$(EXTERN_INCDIR) 
 LFLAGS := -bundle -flat_namespace -undefined suppress
 SFLAGS := -x
 else
-CXXFLAGS:= $(CXXFLAGS) -fPIC -I. -I$(EPX_INCDIR)  -I$(EXTERN_INCDIR) -I$(M1_INCDIR) $(DBGFLAG)
+# same language and threading flags as core/src/Makefile
+CXXFLAGS:= $(CXXFLAGS) -std=gnu++98 -Wno-write-strings -DUSE_ETHREAD -D_REENTRANT -fPIC -I. -I$(EPX_INCDIR)  -I$(EXTERN_INCDIR) -I$(M1_INCDIR) $(DBGFLAG)
 LFLAGS:=-shared
 SFLAGS:=
 endif

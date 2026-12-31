@@ -7,6 +7,7 @@
 // 
 // CAN232/CANUSB protocol reader.
 //
+#include <string.h>
 #include <stdlib.h>
 #include <poll.h>
 #include <unistd.h>

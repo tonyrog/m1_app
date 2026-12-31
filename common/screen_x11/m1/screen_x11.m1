@@ -89,6 +89,8 @@ library ScreenLib {
 	backendType = (getenv("M1_BACKEND")=="") ? "x11" : getenv("M1_BACKEND"),
 	wantFocus = true,
  	frameRate = 75,
+	// M1_FULLSCREEN=1 covers the whole display, see run.sh
+	fullscreen = (getenv("M1_FULLSCREEN") == "1"),
 //           	recorder = @Video { 
 //         	    top = 0, left = 0, width = 640, height = 480, 
 //           	    mode = out, enabled = true, streamName = "menu_tst.mpg" 
