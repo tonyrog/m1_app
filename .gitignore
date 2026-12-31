@@ -21,6 +21,17 @@ src/gui/bgra_dds/
 src/gui/built
 src/gui/src_images
 
+# links to src/gui/bgra_dds, made by the build
+common/core/dds/Arrow-48x48.png
+common/core/dds/gui_dialog_1_bg_0_buttons.png
+common/core/dds/gui_dialog_1_bg_1_buttons.png
+common/core/dds/gui_dialog_1_bg_2_buttons.png
+common/core/dds/gui_dialog_1_bg_3_buttons.png
+common/core/dds/gui_dialog_1_bg_4_buttons.png
+common/core/dds/gui_menu.png
+common/core/dds/gui_menu_divider.png
+common/core/dds/rec.png
+
 common/circles/dds/*.dds
 common/circles/dds/*.png
 common/lifestyle/dds/*.dds
