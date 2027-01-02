@@ -41,7 +41,9 @@ private:
     void failed(CExecutor* aExec, const char* aWhat, int aError);
     void processInput(CExecutor* aExec);
     void processOutput(CExecutor* aExec);
-    void inputFrame(CExecutor* aExec, const struct can_frame& aFrame);
+    void queueInput(const struct can_frame& aFrame);
+    void deliverInput(CExecutor* aExec);
+    CCanFrame* findInput(const struct can_frame& aFrame);
 
     int           mDescriptor;     // CAN socket or -1
     EventSigned   mRevents;        // poll events
@@ -49,6 +51,7 @@ private:
     TimeStamp     mLastAttempt;    // last time we tried to open
     std::string   mLastError;      // to report each error only once
     std::deque<struct can_frame> mQueue;  // frames not yet sent
+    std::deque<struct can_frame> mInput;  // frames not yet delivered
 };
 
 #endif

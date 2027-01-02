@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <unistd.h>
+#include <set>
 #include <net/if.h>
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -15,6 +16,7 @@
 #include "cansocket_device.hh"
 
 #define MAX_OQUEUE_SIZE 128       // oldest frame is dropped when full
+#define MAX_IQUEUE_SIZE 16        // frames of one id waiting for a sweep
 #define MAX_READ        256       // max frames to read in one sweep
 #define RETRY_TIME      2000000   // us between attempts to open
 
@@ -64,6 +66,9 @@ void CCanSocketDevice::execute(CExecutor* aExec)
     else if ((mPort.value() != "") &&
 	     ((aExec->cycleTime() - mLastAttempt) > RETRY_TIME))
 	openDevice(aExec);
+
+    if (!mInput.empty())
+	deliverInput(aExec);
 
     if (mOutputs.updated() && (mOutputs.value() != NULL)) {
 	CCanFrame* canFrame = mOutputs.value();
@@ -130,7 +135,8 @@ void CCanSocketDevice::closeDevice(CExecutor* aExec, int aState)
 	close(mDescriptor);
 	mDescriptor = -1;
     }
-    mQueue.clear();   // do not send old frames when the bus is back
+    mQueue.clear();   // do not use old frames when the bus is back
+    mInput.clear();
     mState.putValue(aExec, aState);
 }
 
@@ -168,7 +174,7 @@ void CCanSocketDevice::processInput(CExecutor* aExec)
 	mLastError = "";   // the bus works, report the next error
 	if (frame.can_id & (CAN_ERR_FLAG|CAN_RTR_FLAG))
 	    continue;      // no data in these
-	inputFrame(aExec, frame);
+	queueInput(frame);
     }
 }
 
@@ -186,27 +192,72 @@ void CCanSocketDevice::processOutput(CExecutor* aExec)
     }
 }
 
-// Update the first input frame that match. When the same frame is received
-// more than once in a sweep then the last one is used.
-void CCanSocketDevice::inputFrame(CExecutor* aExec,
-				  const struct can_frame& aFrame)
+static unsigned int frameId(const struct can_frame& aFrame)
 {
-    unsigned int id = aFrame.can_id &
+    return aFrame.can_id &
 	((aFrame.can_id & CAN_EFF_FLAG) ? CAN_EFF_MASK : CAN_SFF_MASK);
-    int len = (aFrame.can_dlc > 8) ? 8 : aFrame.can_dlc;
+}
+
+// Find the first input frame that match
+CCanFrame* CCanSocketDevice::findInput(const struct can_frame& aFrame)
+{
     CArray* iArray = at(XINDEX(CCanDevice,inputs)).arr;
-    int i, j;
+    unsigned int id = frameId(aFrame);
+    int i;
 
     for (i = 0; i < (int) iArray->size(); i++) {
 	CCanFrame* canFrame = (CCanFrame*) iArray->at(i).o;
+	if ((canFrame != NULL) && canFrame->match(id))
+	    return canFrame;
+    }
+    return NULL;
+}
 
-	if ((canFrame != NULL) && canFrame->match(id)) {
-	    canFrame->mId.putValue(aExec, id);
-	    canFrame->mLength.putValue(aExec, len);
-	    for (j = 0; j < 8; j++)
-		canFrame->mData->put(aExec, j,
-				     UByte((j < len) ? aFrame.data[j] : 0));
-	    break;
+// Keep the last MAX_IQUEUE_SIZE frames of each id. The limit is small, a
+// frame that is sent faster than we sweep must not show old values.
+void CCanSocketDevice::queueInput(const struct can_frame& aFrame)
+{
+    std::deque<struct can_frame>::iterator iter, oldest = mInput.end();
+    int n = 0;
+
+    if (findInput(aFrame) == NULL)
+	return;
+    for (iter = mInput.begin(); iter != mInput.end(); iter++) {
+	if (iter->can_id == aFrame.can_id) {
+	    if (n++ == 0)
+		oldest = iter;
 	}
     }
+    if (n >= MAX_IQUEUE_SIZE)
+	mInput.erase(oldest);
+    mInput.push_back(aFrame);
+}
+
+// The scripts see one value per sweep, so an input frame can only be updated
+// once. The other frames that match it wait for the next sweep.
+void CCanSocketDevice::deliverInput(CExecutor* aExec)
+{
+    std::deque<struct can_frame> waiting;
+    std::set<CCanFrame*> updated;
+
+    while (!mInput.empty()) {
+	struct can_frame frame = mInput.front();
+	CCanFrame* canFrame = findInput(frame);
+	int len = (frame.can_dlc > 8) ? 8 : frame.can_dlc;
+	int j;
+
+	mInput.pop_front();
+	if (canFrame == NULL)
+	    continue;
+	if (!updated.insert(canFrame).second) {
+	    waiting.push_back(frame);
+	    continue;
+	}
+	canFrame->mId.putValue(aExec, frameId(frame));
+	canFrame->mLength.putValue(aExec, len);
+	for (j = 0; j < 8; j++)
+	    canFrame->mData->put(aExec, j,
+				 UByte((j < len) ? frame.data[j] : 0));
+    }
+    mInput.swap(waiting);
 }
