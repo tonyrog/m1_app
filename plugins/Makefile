@@ -1,7 +1,7 @@
 #
 # Master makefile for all plugins
 #
-PLUGINS=mut3_device canusb_device zt2_device lc1_device carpal_device ad_device consult_device log apex_device pi_sys3_device touchscreen_device csv_store
+PLUGINS=mut3_device canusb_device cansocket_device zt2_device lc1_device carpal_device ad_device consult_device log apex_device pi_sys3_device touchscreen_device csv_store
 
 .PHONY: all clean spotless
 
